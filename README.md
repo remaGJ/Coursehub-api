@@ -412,3 +412,88 @@ El CRUD de cursos se trasladó de `/courses` a `/v1/courses`. Actualiza la URL d
 2. Importa `CourseHub_v1.postman_collection.json` en Postman. En un entorno local configura `baseUrl` (por defecto `http://localhost:3000`), `teacherEmail` y `teacherPassword` de una cuenta de prueba con rol docente. Guarda la contraseña solo como valor local y evita exportarla.
 3. Ejecuta la colección completa en orden con Collection Runner. Cada ejecución registra un estudiante con credenciales temporales, prueba paginación y comprueba los errores 401 y 403. Después inicia sesión como docente, crea un curso y lee el registro creado. Los tokens solo viven durante la ejecución.
 4. Usa una base de prácticas: cada ejecución correcta añade una cuenta y un curso. El límite de login es de cinco solicitudes por minuto.
+
+## Sesión 29 · Ejecutar CourseHub con Docker
+
+Desde la raíz del repositorio, con Docker Desktop en modo de contenedores Linux:
+
+```powershell
+docker build -t coursehub-api:sesion29 .
+```
+
+La compilación usa Node 24 fijado por digest y las versiones de npm registradas en `package-lock.json`. La imagen final instala las dependencias de producción y ejecuta `dist/main.js` como el usuario `node`.
+
+### Arrancar con PostgreSQL en Docker Desktop
+
+Este ejemplo usa el contenedor local `coursehub-postgres` con el puerto 5432 publicado y un archivo `.env` local con las credenciales de esa base. Para crear tu configuración, copia `.env.example` como `.env`, sustituye los valores de ejemplo y elige un secreto JWT aleatorio de al menos 32 caracteres. En PowerShell puedes generar uno con `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+
+```powershell
+docker start coursehub-postgres
+docker run -d --name coursehub-api-s29 --env-file .env -e NODE_ENV=production -e DATABASE_HOST=host.docker.internal -e PORT=3000 -p 127.0.0.1:3029:3000 coursehub-api:sesion29
+curl.exe -i http://localhost:3029/
+```
+
+Espera a que la API se conecte a PostgreSQL. La ruta pública `GET /` devuelve HTTP 200. Para usar los recursos persistentes en producción, la base debe tener el esquema de CourseHub provisionado: TypeORM solo sincroniza las tablas en desarrollo y pruebas. Una base vacía permite verificar el arranque con `GET /`.
+
+| Variable | Uso |
+|---|---|
+| `DATABASE_HOST` | Obligatoria. Dirección de PostgreSQL accesible desde el contenedor. En una red Docker compartida, usa el nombre del contenedor de la base. |
+| `DATABASE_PORT` | Puerto de PostgreSQL. Por defecto, 5432. |
+| `DATABASE_NAME`, `DATABASE_USER`, `DATABASE_PASSWORD` | Base, usuario y contraseña. Los tres son obligatorios en producción. |
+| `JWT_SECRET` | Secreto de firma obligatorio, mínimo 32 caracteres. |
+| `JWT_EXPIRES_IN` | Vigencia del token. Por defecto, 15m. |
+| `NODE_ENV` | La imagen usa production. El comando lo establece explícitamente porque el archivo local puede indicar development. |
+| `PORT` | Puerto HTTP interno. Por defecto, 3000. El ejemplo lo publica en el puerto local 3029. |
+
+Para verificar el contenido y los montajes:
+
+```powershell
+docker inspect --format '{{json .Mounts}}' coursehub-api-s29
+docker exec coursehub-api-s29 ls -a /app
+docker exec coursehub-api-s29 id -un
+```
+
+El resultado esperado es una lista de montajes vacía, los archivos de npm junto con `dist` y `node_modules` en `/app`, y el usuario `node`. Docker inyecta el archivo de variables al crear el contenedor. Para detener o reanudar esta instancia usa `docker stop coursehub-api-s29` o `docker start coursehub-api-s29`.
+
+## Sesión 30 · Carga local y consulta GraphQL
+
+### Medición de lectura
+
+Hipótesis: una instancia local con un curso de muestra puede completar 12 lecturas paginadas con dos solicitudes simultáneas, todas con HTTP 200 y el formato esperado. El cliente usa exclusivamente 127.0.0.1, no sigue redirecciones y aplica un tiempo máximo de tres segundos por solicitud. Ante un fallo deja de iniciar solicitudes y espera las que ya están en curso.
+
+Desde la raíz, con la API en el puerto 3030, ejecuta:
+
+```powershell
+node scripts/carga-local.mjs 3030
+```
+
+Se midió `GET /v1/courses?page=1&limit=1` desde Windows con Node 24.15.0, sin calentamiento previo de esa ruta. La API corrió en Docker con Node 24.22.3, NODE_ENV=test y PostgreSQL 16.16 en otro contenedor. Hubo un curso y ningún otro cliente de prueba. La medición incluye recibir y validar el cuerpo JSON.
+
+| Solicitudes | Concurrencia | HTTP 200 | Fallos | Duración total | Mediana | p95 | Máximo |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 12 | 2 | 12 | 0 | 157,1 ms | 8,3 ms | 115,1 ms | 115,1 ms |
+
+La hipótesis se cumplió en esta ejecución. Con 12 datos y percentil por rango más cercano, el p95 coincide con el máximo. La muestra no permite estimar capacidad sostenida. El límite global es de 20 solicitudes por minuto: espera una ventana antes de repetir. Si aparece un 429, revisa el límite; para errores de conexión o de servidor, revisa los registros de la API y PostgreSQL antes de probar de nuevo.
+
+### Extensión · Ficha de un curso
+
+La misma aplicación sirve `POST /graphql`. Reutiliza el guard Bearer JWT, el límite global de solicitudes y `CoursesService.findOne`. Cualquier usuario autenticado puede leer una ficha. La consulta admite una operación, un curso por ID entero y los campos id, title y level. No ofrece mutaciones, fragmentos nombrados ni listas.
+
+Para iniciar desde el código, instala las dependencias con `pnpm install --frozen-lockfile`, configura el archivo local de variables como en la sección anterior y ejecuta `pnpm start:dev`. Para Docker, construye desde el código actualizado con `docker build -t coursehub-api:sesion30 .` y usa las instrucciones de la sesión 29 con esa etiqueta, otro nombre de contenedor y el puerto publicado 3030. Las operaciones sobre cursos requieren el esquema provisionado.
+
+En Postman, usa POST, un JWT obtenido mediante `POST /auth/login`, y este cuerpo JSON:
+
+```json
+{
+  "query": "query Ficha($id: Int!) { course(id: $id) { title level } }",
+  "variables": { "id": 1 }
+}
+```
+
+Con un curso existente, la respuesta contiene `data.course` con los campos solicitados; un ID inexistente devuelve HTTP 200 y `data.course: null`. Sin JWT, la API devuelve 401. Una mutación o un campo fuera del esquema devuelve 400. Los errores de ejecución GraphQL pueden aparecer en `errors` dentro de una respuesta HTTP 200.
+
+Para la comprobación automática usa una base de práctica. El script registra un estudiante por ejecución, inicia sesión y compara la ficha GraphQL con REST. Indica el puerto de tu API y el ID de un curso existente:
+
+```powershell
+node scripts/probar-graphql.mjs 3030 1
+```
