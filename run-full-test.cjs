@@ -133,7 +133,7 @@ async function main() {
 
   // Curso 1
   {
-    const res = await fetch(`${BASE_URL}/courses`, {
+    const res = await fetch(`${BASE_URL}/v1/courses`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -143,14 +143,14 @@ async function main() {
     });
     const data = await res.json();
     courseId = data.id;
-    console.log(`[POST /courses] Bearer tokenA -> Status: ${res.status}`);
+    console.log(`[POST /v1/courses] Bearer tokenA -> Status: ${res.status}`);
     console.log(`   courseId = ${courseId}, creado por createdByUserId = ${data.createdByUserId}`);
     console.log('   Respuesta:', JSON.stringify(data));
   }
 
   // Curso 2
   {
-    const res = await fetch(`${BASE_URL}/courses`, {
+    const res = await fetch(`${BASE_URL}/v1/courses`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -160,61 +160,61 @@ async function main() {
     });
     const data = await res.json();
     courseId2 = data.id;
-    console.log(`[POST /courses] Bearer tokenA -> Status: ${res.status}`);
+    console.log(`[POST /v1/courses] Bearer tokenA -> Status: ${res.status}`);
     console.log(`   courseId2 = ${courseId2}, creado por createdByUserId = ${data.createdByUserId}`);
     console.log('   Respuesta:', JSON.stringify(data));
   }
 
   // ==========================================
-  // PUNTO 2: RUTA ADMIN (DELETE /courses/:id)
+  // PUNTO 2: RUTA ADMIN (DELETE /v1/courses/:id)
   // ==========================================
   console.log('\n' + '='.repeat(70));
-  console.log(`PUNTO 2: RUTA ADMIN (DELETE /courses/${courseId2})`);
+  console.log(`PUNTO 2: RUTA ADMIN (DELETE /v1/courses/${courseId2})`);
   console.log('='.repeat(70));
 
   // a: No Auth -> 401
   {
-    const res = await fetch(`${BASE_URL}/courses/${courseId2}`, {
+    const res = await fetch(`${BASE_URL}/v1/courses/${courseId2}`, {
       method: 'DELETE',
     });
     const data = await res.json().catch(() => ({}));
-    console.log(`[a] DELETE /courses/${courseId2} | No Auth -> Status: ${res.status} (Esperado: 401)`);
+    console.log(`[a] DELETE /v1/courses/${courseId2} | No Auth -> Status: ${res.status} (Esperado: 401)`);
     console.log('   Respuesta:', JSON.stringify(data));
   }
 
   // b: Bearer tokenStudent -> 403
   {
-    const res = await fetch(`${BASE_URL}/courses/${courseId2}`, {
+    const res = await fetch(`${BASE_URL}/v1/courses/${courseId2}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${tokenStudent}` },
     });
     const data = await res.json().catch(() => ({}));
-    console.log(`[b] DELETE /courses/${courseId2} | Bearer tokenStudent -> Status: ${res.status} (Esperado: 403)`);
+    console.log(`[b] DELETE /v1/courses/${courseId2} | Bearer tokenStudent -> Status: ${res.status} (Esperado: 403)`);
     console.log('   Respuesta:', JSON.stringify(data));
   }
 
   // c: Bearer tokenAdmin -> 200
   {
-    const res = await fetch(`${BASE_URL}/courses/${courseId2}`, {
+    const res = await fetch(`${BASE_URL}/v1/courses/${courseId2}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${tokenAdmin}` },
     });
     const data = await res.json().catch(() => ({}));
-    console.log(`[c] DELETE /courses/${courseId2} | Bearer tokenAdmin -> Status: ${res.status} (Esperado: 200)`);
+    console.log(`[c] DELETE /v1/courses/${courseId2} | Bearer tokenAdmin -> Status: ${res.status} (Esperado: 200)`);
     console.log('   Respuesta:', JSON.stringify(data));
   }
 
   // ==========================================
-  // PUNTO 3: PROPIEDAD (PATCH /courses/:id)
+  // PUNTO 3: PROPIEDAD (PATCH /v1/courses/:id)
   // ==========================================
   console.log('\n' + '='.repeat(70));
-  console.log(`PUNTO 3: REGLA DE PROPIEDAD (PATCH /courses/${courseId})`);
+  console.log(`PUNTO 3: REGLA DE PROPIEDAD (PATCH /v1/courses/${courseId})`);
   console.log('='.repeat(70));
   const patchPayload = { title: 'Título editado' };
 
   // a: Bearer tokenB -> 403
   {
-    const res = await fetch(`${BASE_URL}/courses/${courseId}`, {
+    const res = await fetch(`${BASE_URL}/v1/courses/${courseId}`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -223,13 +223,13 @@ async function main() {
       body: JSON.stringify(patchPayload),
     });
     const data = await res.json().catch(() => ({}));
-    console.log(`[a] PATCH /courses/${courseId} | Bearer tokenB -> Status: ${res.status} (Esperado: 403)`);
+    console.log(`[a] PATCH /v1/courses/${courseId} | Bearer tokenB -> Status: ${res.status} (Esperado: 403)`);
     console.log('   Respuesta:', JSON.stringify(data));
   }
 
   // b: Bearer tokenStudent -> 403
   {
-    const res = await fetch(`${BASE_URL}/courses/${courseId}`, {
+    const res = await fetch(`${BASE_URL}/v1/courses/${courseId}`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -238,25 +238,25 @@ async function main() {
       body: JSON.stringify(patchPayload),
     });
     const data = await res.json().catch(() => ({}));
-    console.log(`[b] PATCH /courses/${courseId} | Bearer tokenStudent -> Status: ${res.status} (Esperado: 403)`);
+    console.log(`[b] PATCH /v1/courses/${courseId} | Bearer tokenStudent -> Status: ${res.status} (Esperado: 403)`);
     console.log('   Respuesta:', JSON.stringify(data));
   }
 
   // c: No Auth -> 401
   {
-    const res = await fetch(`${BASE_URL}/courses/${courseId}`, {
+    const res = await fetch(`${BASE_URL}/v1/courses/${courseId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patchPayload),
     });
     const data = await res.json().catch(() => ({}));
-    console.log(`[c] PATCH /courses/${courseId} | No Auth -> Status: ${res.status} (Esperado: 401)`);
+    console.log(`[c] PATCH /v1/courses/${courseId} | No Auth -> Status: ${res.status} (Esperado: 401)`);
     console.log('   Respuesta:', JSON.stringify(data));
   }
 
   // d: Bearer tokenA -> 200
   {
-    const res = await fetch(`${BASE_URL}/courses/${courseId}`, {
+    const res = await fetch(`${BASE_URL}/v1/courses/${courseId}`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -265,7 +265,7 @@ async function main() {
       body: JSON.stringify(patchPayload),
     });
     const data = await res.json().catch(() => ({}));
-    console.log(`[d] PATCH /courses/${courseId} | Bearer tokenA -> Status: ${res.status} (Esperado: 200)`);
+    console.log(`[d] PATCH /v1/courses/${courseId} | Bearer tokenA -> Status: ${res.status} (Esperado: 200)`);
     console.log('   Respuesta:', JSON.stringify(data));
   }
 
@@ -280,28 +280,28 @@ async function main() {
   // PUNTO 4: CORS
   // ==========================================
   console.log('\n' + '='.repeat(70));
-  console.log('PUNTO 4: CORS (GET /courses)');
+  console.log('PUNTO 4: CORS (GET /v1/courses)');
   console.log('='.repeat(70));
 
   // a: Origin: http://localhost:5173
   {
-    const res = await fetch(`${BASE_URL}/courses`, {
+    const res = await fetch(`${BASE_URL}/v1/courses`, {
       method: 'GET',
       headers: { Origin: 'http://localhost:5173' },
     });
     const acaoHeader = res.headers.get('access-control-allow-origin');
-    console.log(`[a] GET /courses | Origin: http://localhost:5173 -> Status: ${res.status}`);
+    console.log(`[a] GET /v1/courses | Origin: http://localhost:5173 -> Status: ${res.status}`);
     console.log(`   Header Access-Control-Allow-Origin: ${acaoHeader} (PRESENTE)`);
   }
 
   // b: Origin: http://evil.com
   {
-    const res = await fetch(`${BASE_URL}/courses`, {
+    const res = await fetch(`${BASE_URL}/v1/courses`, {
       method: 'GET',
       headers: { Origin: 'http://evil.com' },
     });
     const acaoHeader = res.headers.get('access-control-allow-origin');
-    console.log(`[b] GET /courses | Origin: http://evil.com -> Status: ${res.status}`);
+    console.log(`[b] GET /v1/courses | Origin: http://evil.com -> Status: ${res.status}`);
     console.log(`   Header Access-Control-Allow-Origin: ${acaoHeader} (AUSENTE / NULL)`);
   }
 

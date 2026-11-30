@@ -1,4 +1,4 @@
-﻿{
+{
 	"info": {
 		"_postman_id": "c1f7a8b9-52d3-4e4b-97e1-8893b1d03f67",
 		"name": "Coursehub API - Capturas de Evaluación",
@@ -20,7 +20,6 @@
 									"const token = res.accessToken || res.access_token;",
 									"if (token) {",
 									"    pm.collectionVariables.set('token_docente_a', token);",
-									"    console.log('Token Docente A guardado automáticamente:', token);",
 									"}"
 								],
 								"type": "text/javascript"
@@ -60,16 +59,17 @@
 			"name": "2. Errores consistentes, sin trazas",
 			"item": [
 				{
-					"name": "[Captura 2] GET /courses/99999 (Error 404 Not Found)",
+					"name": "[Captura 2] GET /v1/courses/99999 (Error 404 Not Found)",
 					"request": {
 						"method": "GET",
 						"header": [],
 						"url": {
-							"raw": "{{baseUrl}}/courses/99999",
+							"raw": "{{baseUrl}}/v1/courses/99999",
 							"host": [
 								"{{baseUrl}}"
 							],
 							"path": [
+								"v1",
 								"courses",
 								"99999"
 							]
@@ -79,7 +79,7 @@
 					"response": []
 				},
 				{
-					"name": "[Captura 3] POST /courses - Body Inválido (Error 400 Bad Request)",
+					"name": "[Captura 3] POST /v1/courses - Body Inválido (Error 400 Bad Request)",
 					"request": {
 						"auth": {
 							"type": "bearer",
@@ -103,11 +103,12 @@
 							"raw": "{\n  \"level\": \"intermediate\"\n}"
 						},
 						"url": {
-							"raw": "{{baseUrl}}/courses",
+							"raw": "{{baseUrl}}/v1/courses",
 							"host": [
 								"{{baseUrl}}"
 							],
 							"path": [
+								"v1",
 								"courses"
 							]
 						},
@@ -132,7 +133,6 @@
 									"const token = res.accessToken || res.access_token;",
 									"if (token) {",
 									"    pm.collectionVariables.set('token_docente_a', token);",
-									"    console.log('Token Docente A actualizado:', token);",
 									"}"
 								],
 								"type": "text/javascript"
@@ -176,7 +176,6 @@
 									"const token = res.accessToken || res.access_token;",
 									"if (token) {",
 									"    pm.collectionVariables.set('token_docente_b', token);",
-									"    console.log('Token Docente B actualizado:', token);",
 									"}"
 								],
 								"type": "text/javascript"
@@ -210,7 +209,7 @@
 					"response": []
 				},
 				{
-					"name": "[Paso 3] POST /courses (Crear Curso con Docente A)",
+					"name": "[Paso 3] POST /v1/courses (Crear Curso con Docente A)",
 					"event": [
 						{
 							"listen": "test",
@@ -249,11 +248,12 @@
 							"raw": "{\n  \"title\": \"Curso de Arquitectura Limpia\",\n  \"level\": \"intermediate\"\n}"
 						},
 						"url": {
-							"raw": "{{baseUrl}}/courses",
+							"raw": "{{baseUrl}}/v1/courses",
 							"host": [
 								"{{baseUrl}}"
 							],
 							"path": [
+								"v1",
 								"courses"
 							]
 						},
@@ -262,7 +262,7 @@
 					"response": []
 				},
 				{
-					"name": "[Captura 2] PATCH /courses/:id (Docente A - 200 OK Dueño)",
+					"name": "[Captura 2] PATCH /v1/courses/:id (Docente A - 200 OK Dueño)",
 					"request": {
 						"auth": {
 							"type": "bearer",
@@ -286,11 +286,12 @@
 							"raw": "{\n  \"title\": \"Nuevo título actualizado por Docente A\"\n}"
 						},
 						"url": {
-							"raw": "{{baseUrl}}/courses/{{course_id}}",
+							"raw": "{{baseUrl}}/v1/courses/{{course_id}}",
 							"host": [
 								"{{baseUrl}}"
 							],
 							"path": [
+								"v1",
 								"courses",
 								"{{course_id}}"
 							]
@@ -300,7 +301,7 @@
 					"response": []
 				},
 				{
-					"name": "[Captura 3] PATCH /courses/:id (Docente B - 403 Forbidden)",
+					"name": "[Captura 3] PATCH /v1/courses/:id (Docente B - 403 Forbidden)",
 					"request": {
 						"auth": {
 							"type": "bearer",
@@ -324,11 +325,12 @@
 							"raw": "{\n  \"title\": \"Intento de modificación por Docente B\"\n}"
 						},
 						"url": {
-							"raw": "{{baseUrl}}/courses/{{course_id}}",
+							"raw": "{{baseUrl}}/v1/courses/{{course_id}}",
 							"host": [
 								"{{baseUrl}}"
 							],
 							"path": [
+								"v1",
 								"courses",
 								"{{course_id}}"
 							]

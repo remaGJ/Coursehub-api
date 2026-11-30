@@ -1,0 +1,307 @@
+{
+  "info": {
+    "name": "CourseHub local · Ejecutar sin configurar",
+    "description": "Ejecuta la colección en orden con Run collection. Crea un estudiante de prueba por ejecución y guarda el JWT en memoria. Requiere la API en desarrollo en localhost:3000.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Verificar contrato v1",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/docs-json",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 · Verificar contrato v1', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.paths['/v1/courses'].post.security).to.deep.equal([{bearer: []}]);",
+              "  pm.expect(data.paths['/v1/courses'].post.responses).to.include.keys('201', '401', '403');",
+              "  pm.expect(data.paths).not.to.have.property('/courses');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Registrar estudiante",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\"\n}"
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('studentEmail', pm.variables.replaceIn('curso-{{$guid}}@example.org'));",
+              "pm.variables.set('studentPassword', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 · Registrar estudiante', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.role).to.equal('student');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Iniciar sesión como estudiante",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\"\n}"
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 · Iniciar sesión como estudiante', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.accessToken).to.be.a('string').and.not.empty;",
+              "  pm.variables.set('studentToken', data.accessToken);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Consultar mi perfil con JWT', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json()).to.include({role: 'student', email: pm.variables.get('studentEmail')});",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "value": "{{studentToken}}",
+              "type": "string",
+              "key": "token"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/auth/me",
+        "method": "GET"
+      },
+      "name": "Consultar mi perfil con JWT"
+    },
+    {
+      "name": "Leer cursos",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/courses?page=1&limit=2",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 · Leer cursos', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.items).to.be.an('array');",
+              "  pm.expect(data.meta).to.include({page: 1, limit: 2});",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rechazar escritura sin JWT",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/courses",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Curso de integración v1\",\n  \"level\": \"beginner\"\n}"
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401 · Rechazar escritura sin JWT', function () {",
+              "  pm.response.to.have.status(401);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.statusCode).to.equal(401);",
+              "  pm.expect(data.path).to.equal('/v1/courses');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rechazar escritura de estudiante",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/courses",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Curso de integración v1\",\n  \"level\": \"beginner\"\n}"
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{studentToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('403 · Rechazar escritura de estudiante', function () {",
+              "  pm.response.to.have.status(403);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.statusCode).to.equal(403);",
+              "  pm.expect(data.path).to.equal('/v1/courses');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Rechazar paginación inválida', function () {",
+              "  pm.response.to.have.status(400);",
+              "  pm.expect(pm.response.json().statusCode).to.equal(400);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "{{baseUrl}}/v1/courses?page=0",
+        "method": "GET"
+      },
+      "name": "Rechazar paginación inválida"
+    },
+    {
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Comprobar que la ruta antigua ya no existe', function () {",
+              "  pm.response.to.have.status(404);",
+              "  pm.expect(pm.response.json().statusCode).to.equal(404);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "{{baseUrl}}/courses",
+        "method": "GET"
+      },
+      "name": "Comprobar que la ruta antigua ya no existe"
+    }
+  ]
+}

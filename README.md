@@ -305,19 +305,19 @@ Si se repite:
 | GET / POST | `/students` | Listar (filtros `career`, `semester`, `isActive`) / crear |
 | GET / PATCH / DELETE | `/students/:id` | Consultar / actualizar / eliminar |
 | PATCH | `/students/:id/status` | Alternar activo/inactivo |
-| GET / POST | `/courses` | Listar cursos paginados (filtros `level`, `page`, `limit`, `sortBy`, `order`) / crear |
-| GET / PATCH / DELETE | `/courses/:id` | Consultar / actualizar / eliminar |
+| GET / POST | `/v1/courses` | Listar cursos paginados (filtros `level`, `page`, `limit`, `sortBy`, `order`) / crear |
+| GET / PATCH / DELETE | `/v1/courses/:id` | Consultar / actualizar / eliminar |
 
 ### Listar cursos
 
-`GET /courses` acepta `level` como filtro exacto, `page` (por defecto `1`),
+`GET /v1/courses` acepta `level` como filtro exacto, `page` (por defecto `1`),
 `limit` (por defecto `10`, máximo `50`), `sortBy` (`id`, `title` o `level`;
 por defecto `id`) y `order` (`ASC` o `DESC`; por defecto `ASC`).
 Los valores inválidos, incluidos `page=0`, `limit=200`, `sortBy=createdAt`
 y `order=sideways`, responden `400 Bad Request`.
 
 ```http
-GET /courses?level=beginner&page=2&limit=5&sortBy=title&order=ASC
+GET /v1/courses?level=beginner&page=2&limit=5&sortBy=title&order=ASC
 ```
 
 ```json
@@ -350,15 +350,15 @@ Los usuarios cuentan con un rol cerrado modelado mediante la enumeración:
 | POST | `/auth/register` | **Pública** | Registro con rol por defecto `student` |
 | POST | `/auth/login` | **Pública** | Retorna `accessToken` firmado con `sub`, `email` y `role` |
 | GET | `/auth/me` | **Protegida** | `JwtAuthGuard` (retorna `req.user`) |
-| POST | `/courses` | **Protegida** | `JwtAuthGuard`, `RolesGuard` (`@Roles('teacher', 'admin')`). Asigna `createdByUserId` |
-| GET | `/courses` | **Pública** | Listar cursos paginados con filtros |
-| GET | `/courses/:id` | **Pública** | Consultar detalle de curso |
-| PATCH | `/courses/:id` | **Protegida** | `JwtAuthGuard` + Regla de propiedad en servicio (Admin o docente propietario) |
-| DELETE | `/courses/:id` | **Protegida** | `JwtAuthGuard`, `RolesGuard` (`@Roles('admin')`) |
+| POST | `/v1/courses` | **Protegida** | `JwtAuthGuard`, `RolesGuard` (`@Roles('teacher', 'admin')`). Asigna `createdByUserId` |
+| GET | `/v1/courses` | **Pública** | Listar cursos paginados con filtros |
+| GET | `/v1/courses/:id` | **Pública** | Consultar detalle de curso |
+| PATCH | `/v1/courses/:id` | **Protegida** | `JwtAuthGuard` + Regla de propiedad en servicio (Admin o docente propietario) |
+| DELETE | `/v1/courses/:id` | **Protegida** | `JwtAuthGuard`, `RolesGuard` (`@Roles('admin')`) |
 | CRUD | `/students` | **Pública** | Gestión de estudiantes |
 | CRUD | `/enrollments` | **Pública** | Gestión de matrículas |
 
-### Matriz de evaluación para `PATCH /courses/:id`
+### Matriz de evaluación para `PATCH /v1/courses/:id`
 
 | Caso de prueba | Token enviado | Rol del usuario | ¿Es propietario? | Respuesta | Motivo |
 |---|---|---|---|---|---|
@@ -403,3 +403,12 @@ Implementado con `@nestjs/throttler`:
 2. **Secretos exclusivos en el entorno:** Variables sensibles como `JWT_SECRET` y credenciales de base de datos viven **únicamente** en variables de entorno del servidor de producción, nunca hardcodeadas ni versionadas en el repositorio.
 
 
+
+## Sesión 28 · Cliente de cursos v1
+
+El CRUD de cursos se trasladó de `/courses` a `/v1/courses`. Actualiza la URL de los consumidores. Autenticación continúa en `/auth` y la consulta de matrículas continúa en `/courses/:courseId/enrollments`. En desarrollo, `/docs` y `/docs-json` muestran las operaciones de autenticación y cursos.
+
+1. Inicia la API con PostgreSQL de desarrollo y `pnpm start:dev`.
+2. Importa `CourseHub_v1.postman_collection.json` en Postman. En un entorno local configura `baseUrl` (por defecto `http://localhost:3000`), `teacherEmail` y `teacherPassword` de una cuenta de prueba con rol docente. Guarda la contraseña solo como valor local y evita exportarla.
+3. Ejecuta la colección completa en orden con Collection Runner. Cada ejecución registra un estudiante con credenciales temporales, prueba paginación y comprueba los errores 401 y 403. Después inicia sesión como docente, crea un curso y lee el registro creado. Los tokens solo viven durante la ejecución.
+4. Usa una base de prácticas: cada ejecución correcta añade una cuenta y un curso. El límite de login es de cinco solicitudes por minuto.
