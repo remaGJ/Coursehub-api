@@ -1,3 +1,6 @@
+import { configureHttp } from '../src/configure-http.js';
+import { Course } from '../src/courses/entities/course.entity.js';
+import { UserRole } from '../src/users/user-role.enum.js';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
@@ -16,6 +19,7 @@ describe('AppController (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    configureHttp(app);
     await app.init();
     await app.get(DataSource).getRepository(User).delete({ email });
   });
@@ -51,6 +55,38 @@ describe('AppController (e2e)', () => {
       email,
       role: 'student',
     });
+  });
+
+  it('enforces the versioned course update contract and persists only authorized changes', async () => {
+    const http = request(app.getHttpServer());
+    const db = app.get(DataSource);
+    const users = db.getRepository(User);
+    const courses = db.getRepository(Course);
+    const registered = await http.post('/auth/register').send({ email, password }).expect(201);
+    const id = registered.body.id;
+    const student = await http.post('/auth/login').send({ email, password }).expect(200);
+    const course = await courses.save(courses.create({ title: 'Inicial', level: 'beginner' }));
+    const path = `/v1/courses/${course.id}`;
+    try {
+      const patch = (token: string, body: object) =>
+        http.patch(path).set('Authorization', `Bearer ${token}`).send(body);
+      await http.patch(path).send({ title: 'Anónimo' }).expect(401);
+      const invalid = await patch(student.body.accessToken, { level: 'experto' }).expect(400);
+      expect(invalid.body).toMatchObject({ statusCode: 400, path });
+      expect(invalid.body.message.message).toEqual(expect.any(Array));
+      await patch(student.body.accessToken, { title: 'Ajeno' }).expect(403);
+      expect((await courses.findOneByOrFail({ id: course.id })).title).toBe('Inicial');
+
+      await users.update(id, { role: UserRole.TEACHER });
+      await courses.update(course.id, { createdByUserId: id });
+      const owner = await http.post('/auth/login').send({ email, password }).expect(200);
+      const updated = await patch(owner.body.accessToken, { title: 'Editado' }).expect(200);
+      expect(updated.body).toMatchObject({ id: course.id, title: 'Editado' });
+      expect((await courses.findOneByOrFail({ id: course.id })).title).toBe('Editado');
+      await http.get(`/courses/${course.id}`).expect(404);
+    } finally {
+      await courses.delete(course.id);
+    }
   });
 
   afterEach(async () => {

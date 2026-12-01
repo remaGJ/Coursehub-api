@@ -497,3 +497,42 @@ Para la comprobación automática usa una base de práctica. El script registra 
 ```powershell
 node scripts/probar-graphql.mjs 3030 1
 ```
+
+## Sesión 31 · Revisión integral y guion de defensa
+
+### Evidencia revisada
+
+| Área | Evidencia y alcance |
+|---|---|
+| Arquitectura | El controlador PATCH delega en UpdateCourseUseCase. El caso de uso inyecta COURSE_REPOSITORY; TypeOrmCourseRepository implementa la persistencia. El aislamiento es parcial: el contrato usa la clase Course decorada con TypeORM y el caso de uso lanza excepciones HTTP de Nest. |
+| Seguridad | POST de cursos exige JWT y rol docente o administrador. PATCH exige JWT y evalúa propiedad o administración. La suite unitaria cubre propietario, administrador y docente ajeno; la nueva e2e comprueba las escrituras contra PostgreSQL. |
+| Calidad | 102 pruebas unitarias y 4 e2e aprobadas. La e2e de PATCH usa el mismo versionado, ValidationPipe y filtro HTTP que el arranque normal. |
+| Contrato | En la imagen de desarrollo, GET /docs-json anuncia PATCH /v1/courses/{id} con Bearer, UpdateCourseDto y respuestas 200, 400, 401, 403, 404, 429 y 500. Se observaron 200, 400, 401 y 403 en el flujo de edición. |
+| Operación | La imagen coursehub-api:sesion31 se construyó desde el Dockerfile. El proceso corre como node; /app/.env está ausente. Git rastrea .env.example y excluye .env. Las credenciales de verificación se inyectaron al arrancar los contenedores. |
+
+### Tres riesgos y decisión
+
+| Riesgo | Impacto | Esfuerzo | Decisión |
+|---|---|---|---|
+| La suite e2e tenía un arranque HTTP distinto y podía pasar aunque fallaran la URL versionada, el DTO o el formato de error de la entrega. | Alto | Bajo | Corregido. El punto de entrada y la suite invocan configureHttp antes de escuchar o inicializar. |
+| El actor de la edición es opcional en el caso de uso y la comprobación de propiedad aparece también en CoursesService.update. Una futura llamada interna puede omitir la identidad; la ruta actual tiene JwtAuthGuard. | Alto | Medio | Pendiente: unificar la regla y exigir identidad a los consumidores internos. |
+| La imagen de producción necesita tablas provisionadas y el repositorio carece de migraciones ejecutables para inicializar una base nueva. | Alto en despliegue desde cero | Medio | Pendiente: preparar y ensayar migraciones antes del despliegue en una base vacía. |
+
+Se eligió el primer riesgo porque puede resolverse y demostrarse en esta sesión preservando el contrato público. La nueva prueba registra e inicia sesión con una cuenta de la base e2e, verifica 401 sin JWT, 400 con nivel inválido y 403 para un usuario ajeno. Lee la fila tras los rechazos; después prepara un docente propietario, obtiene un nuevo JWT y confirma con una segunda lectura que el PATCH 200 sí persistió el título.
+
+### Guion de demostración
+
+1. Mostrar las llamadas a configureHttp en src/main.ts y test/app.e2e-spec.ts. Abrir src/configure-http.ts para localizar el versionado, el pipe y el filtro.
+2. Ejecutar `pnpm test` y `pnpm run test:e2e`. La segunda orden requiere un PostgreSQL de pruebas con la base coursehub_e2e y E2E_DATABASE_PASSWORD configurada en la terminal. E2E_DATABASE_HOST, E2E_DATABASE_PORT y E2E_DATABASE_USER permiten seleccionar la instancia. Mostrar el resumen y la prueba «enforces the versioned course update contract and persists only authorized changes».
+3. Abrir /docs en desarrollo y desplegar PATCH /v1/courses/{id}. Mostrar Bearer, el DTO y los errores. En la instancia de revisión local, ejecutar:
+
+```powershell
+curl.exe -s -o NUL -w "GET cursos -> %{http_code}\n" http://127.0.0.1:3031/v1/courses
+curl.exe -s -o NUL -w "PATCH sin JWT -> %{http_code}\n" -X PATCH http://127.0.0.1:3031/v1/courses/1
+```
+
+4. Cerrar con el 200 y el 401 observados y la comprobación de persistencia de la e2e. La verificación del contrato se concentró en autenticación y cursos; la tabla de riesgos identifica el trabajo pendiente.
+
+## Sesión 32 · Demostración y defensa técnica
+
+[Guion de siete minutos, preparación, preguntas y respaldo del ensayo](docs/defensa-sesion-32.md). Con la instancia de práctica en el puerto 3031, ejecuta `node scripts/defensa-local.mjs` desde la raíz.
